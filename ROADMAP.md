@@ -1,9 +1,9 @@
 # Development roadmap
 
 - [x] Phase 1: CMake, CLI, smoke test, three reference scenarios, baseline measurements, Git exclusions and continuity documents.
-- [x] Phase 2 native implementation: Modular C++ engine, stricter parsing, explicit export policy, path-loop prevention, focused tests, all three reference comparisons, optional fixture migration script. Windows verification pending.
+- [x] Phase 2 native implementation: Modular C++ engine, stricter parsing, explicit export policy, path-loop prevention, focused tests, all three reference comparisons, optional fixture migration script. Windows verification reported passed.
 - [ ] Early WebAssembly compatibility check: Emscripten toolchain unavailable in Phase 2 environment; verify before browser integration.
-- [ ] Phase 3: Profile and optimize graph traversal, route lookup and allocations; compare native runtime and memory with equivalent output.
+- [x] Phase 3 native implementation: topological traversal, sorted route lookup, deferred candidate allocation, stage timings and repeated disk-backed benchmark comparisons. All reference outputs and tests passed in Linux; Windows verification pending.
 - [ ] Phase 4: Local ROA validation, longest-prefix matching, controlled security scenarios and ROV adoption analysis.
 - [ ] Phase 5: Selective route decision tracing, network failure and dependency analysis, transparent experimental resilience metrics.
 - [ ] Phase 6: Reproducible defensive policy experiments, structured exports, seeds, topology and engine version metadata.

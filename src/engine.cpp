@@ -2,59 +2,13 @@
 #include <algorithm>
 #include <stdexcept>
 #include <utility>
+#include <chrono>
+#include <unordered_map>
 namespace routeguard {
 using namespace std;
 bool containsASN(const Route& r,int asn) {return find(r.asPath.begin(),r.asPath.end(),asn)!=r.asPath.end();}
 // A customer receives a provider route; providers and peers receive only self/customer routes.
 bool canExport(const Route& r,int receivingRelationship) {return receivingRelationship==1 || ((receivingRelationship==2 || receivingRelationship==3) && (r.relationship==0 || r.relationship==3));}
-static bool hasCycleDFS(int asn, Graph &graph,
-                 map<int, bool> &visited,
-                 map<int, bool> &inStack)
-{
-
-    visited[asn] = true;
-    inStack[asn] = true;
-
-    for (int customer : graph[asn].customers)
-    {
-        if (!visited[customer])
-        {
-            if (hasCycleDFS(customer, graph, visited, inStack))
-            {
-                return true;
-            }
-        }
-        else if (inStack[customer])
-        {
-            return true;
-        }
-    }
-
-    inStack[asn] = false;
-    return false;
-}
-
-static bool hasProviderCustomerCycle(Graph &graph)
-{
-    map<int, bool> visited;
-    map<int, bool> inStack;
-
-    for (auto &pair : graph)
-    {
-        int asn = pair.first;
-
-        if (!visited[asn])
-        {
-            if (hasCycleDFS(asn, graph, visited, inStack))
-            {
-                return true;
-            }
-        }
-    }
-
-    return false;
-}
-
 static bool pathIsSmaller(const vector<int>& a, const vector<int>& b)
 {
     for (size_t i = 0; i < a.size() && i < b.size(); i++)
@@ -100,171 +54,108 @@ bool isBetterRoute(const Route& newRoute, const Route& oldRoute)
     return false;
 }
 
-bool Simulation::addOrUpdateRoute(ASNode &node, Route newRoute)
-{
-    if (containsASN(newRoute, node.asn)) return false;
-    // If this AS uses ROV and route is invalid → drop it
-    if (rov_.count(node.asn) && newRoute.rovInvalid)
-    {
-        return false;
+// Kahn ordering: providers precede customers. Reverse for uphill export.
+// Unlike recursive DFS this also handles very deep provider/customer chains.
+void Simulation::buildOrder() {
+    unordered_map<int, size_t> remaining;
+    remaining.reserve(graph_.size());
+    order_.reserve(graph_.size());
+    for (auto& [asn, node] : graph_) {
+        remaining.emplace(asn, node.providers.size());
+        if (node.providers.empty()) order_.push_back(&node);
     }
-    for (size_t i = 0; i < node.routes.size(); i++)
-    {
-        if (node.routes[i].prefix == newRoute.prefix)
-        {
-            // Do not replace original route at the origin AS
-            if (node.routes[i].relationship == 0)
-            {
-                return false;
-            }
-
-            if (isBetterRoute(newRoute, node.routes[i]))
-            {
-                node.routes[i] = newRoute;
-                return true;
-            }
-            return false;
+    for (size_t i=0; i<order_.size(); ++i) {
+        for (int customer : order_[i]->customers) {
+            auto& count=remaining.at(customer);
+            if (count==0) throw runtime_error("Inconsistent provider-customer relationships");
+            if (--count==0) order_.push_back(&graph_.at(customer));
         }
     }
-
-    node.routes.push_back(newRoute);
-    return true;
+    if (order_.size()!=graph_.size()) throw runtime_error("Cycle detected in provider-customer relationships");
 }
 
-bool Simulation::propagateToProviders()
-{
-    bool changed = false;
-
-    for (auto &pair : graph_)
-    {
-        int currentASN = pair.first;
-        ASNode &node = pair.second;
-
-        for (Route r : node.routes)
-        {
-            if (!canExport(r, 3)) continue;
-
-            for (int provider : node.providers)
-            {
-                Route newRoute = r;
-
-                if (newRoute.asPath.size() == 0 || newRoute.asPath[0] != currentASN)
-                {
-                    newRoute.asPath.insert(newRoute.asPath.begin(), currentASN);
-                }
-                newRoute.nextHop = currentASN;
-                newRoute.relationship = 3;
-
-                if (addOrUpdateRoute(graph_.at(provider), newRoute))
-                {
-                    changed = true;
-                }
-            }
-        }
-    }
-
-    return changed;
+// Sorted per-AS route vectors permit logarithmic prefix lookup without a
+// separate hash table or extra storage per route. Materialize only winners.
+static auto lookup(ASNode& node, const string& prefix) {
+    return lower_bound(node.routes.begin(), node.routes.end(), prefix,
+        [](const Route& r, const string& key){return r.prefix<key;});
 }
-
-bool Simulation::propagateToPeers()
-{
-    bool changed = false;
-
-    // We will collect updates first (important to avoid chaining in same round)
-    map<int, vector<Route>> updates;
-
-    for (auto &pair : graph_)
-    {
-        int currentASN = pair.first;
-        ASNode &node = pair.second;
-
-        for (Route r : node.routes)
-        {
-            if (!canExport(r, 2)) continue;
-
-            for (int peer : node.peers)
-            {
-                Route newRoute = r;
-
-                // prepend current ASN
-                if (newRoute.asPath.size() == 0 || newRoute.asPath[0] != currentASN)
-                {
-                    newRoute.asPath.insert(newRoute.asPath.begin(), currentASN);
+void Simulation::offer(ASNode& target, const Route& source, int sender, int relationship) {
+    if (target.asn==sender || containsASN(source,target.asn)) return;
+    if (source.rovInvalid && rov_.contains(target.asn)) return;
+    auto it=lookup(target,source.prefix);
+    const bool exists=it!=target.routes.end() && it->prefix==source.prefix;
+    const bool prepend=source.asPath.empty() || source.asPath.front()!=sender;
+    if (exists) {
+        if (it->relationship==0 || relationship<it->relationship) return;
+        if (relationship==it->relationship) {
+            const size_t length=source.asPath.size()+prepend;
+            if (length>it->asPath.size()) return;
+            if (length==it->asPath.size()) {
+                // Compare the prospective path without allocating it.
+                bool smaller=false;
+                for(size_t i=0;i<length;++i) {
+                    int value=prepend && i==0 ? sender : source.asPath[i-static_cast<size_t>(prepend)];
+                    if(value!=it->asPath[i]) {smaller=value<it->asPath[i]; break;}
                 }
-
-                newRoute.nextHop = currentASN;
-                newRoute.relationship = 2; // peer
-
-                updates[peer].push_back(newRoute);
+                if(!smaller) return;
             }
         }
     }
-
-    // Now apply updates (this prevents multi-hop peer propagation)
-    for (auto &pair : updates)
-    {
-        int targetASN = pair.first;
-
-        for (Route r : pair.second)
-        {
-            if (addOrUpdateRoute(graph_.at(targetASN), r))
-            {
-                changed = true;
-            }
-        }
-    }
-
-    return changed;
+    Route route{source.prefix,{},sender,relationship,source.rovInvalid};
+    route.asPath.reserve(source.asPath.size()+prepend);
+    if(prepend) route.asPath.push_back(sender);
+    route.asPath.insert(route.asPath.end(),source.asPath.begin(),source.asPath.end());
+    if(exists) *it=std::move(route);
+    else target.routes.insert(it,std::move(route));
 }
-
-bool Simulation::propagateToCustomers()
-{
-    bool changed = false;
-
-    for (auto &pair : graph_)
-    {
-        int currentASN = pair.first;
-        ASNode &node = pair.second;
-
-        for (Route r : node.routes)
-        {
-            for (int customer : node.customers)
-            {
-                Route newRoute = r;
-
-                if (newRoute.asPath.size() == 0 || newRoute.asPath[0] != currentASN)
-                {
-                    newRoute.asPath.insert(newRoute.asPath.begin(), currentASN);
-                }
-                newRoute.nextHop = currentASN;
-                newRoute.relationship = 1; // learned from provider
-
-                if (addOrUpdateRoute(graph_.at(customer), newRoute))
-                {
-                    changed = true;
-                }
-            }
+void Simulation::propagate(bool upward) {
+    const int relationship=upward?3:1;
+    for(size_t i=0;i<order_.size();++i) {
+        const ASNode& node=*order_[upward?order_.size()-1-i:i];
+        const auto& neighbors=upward?node.providers:node.customers;
+        for(int asn:neighbors) {
+            auto& target=graph_.at(asn);
+            for(const auto& route:node.routes)
+                if(canExport(route,relationship)) offer(target,route,node.asn,relationship);
         }
     }
-
-    return changed;
 }
-
+void Simulation::propagateToPeers() {
+    // A peer-learned route cannot replace a self/customer route and cannot
+    // itself be exported to another peer. Immediate updates are equivalent
+    // to staged updates under these static export and selection policies.
+    for(const auto& [asn,node]:graph_) {
+        for(int peer:node.peers) {
+            auto& target=graph_.at(peer);
+            for(const auto& route:node.routes)
+                if(canExport(route,2)) offer(target,route,asn,2);
+        }
+    }
+}
 Simulation::Simulation(Graph graph, ROVSet rov):graph_(std::move(graph)),rov_(std::move(rov)) {
-    if(hasProviderCustomerCycle(graph_)) throw runtime_error("Cycle detected in provider-customer relationships");
+    buildOrder();
 }
 void Simulation::run(const vector<Announcement>& announcements) {
     if(ran_) throw logic_error("Simulation instances are single-use");
     ran_=true;
     for(const auto& a:announcements) {
-        auto& node=graph_.try_emplace(a.originASN,ASNode{a.originASN,{},{},{},{}}).first->second;
-        Route r{a.prefix,{a.originASN},a.originASN,0,a.rovInvalid};
-        auto it=find_if(node.routes.begin(),node.routes.end(),[&](const Route& old){return old.prefix==a.prefix;});
-        if(it==node.routes.end()) node.routes.push_back(std::move(r));
+        auto [pos, inserted]=graph_.try_emplace(a.originASN,ASNode{a.originASN,{},{},{},{}});
+        auto& node=pos->second;
+        if(inserted) order_.push_back(&node); // isolated origin
+        auto it=lookup(node,a.prefix);
+        if(it==node.routes.end() || it->prefix!=a.prefix)
+            node.routes.insert(it,Route{a.prefix,{a.originASN},a.originASN,0,a.rovInvalid});
         else if(it->rovInvalid!=a.rovInvalid) throw runtime_error("Conflicting origin announcements");
     }
-    while(propagateToProviders()) {}
+    using Clock=chrono::steady_clock;
+    auto start=Clock::now();
+    propagate(true);
+    auto up=Clock::now();
     propagateToPeers();
-    while(propagateToCustomers()) {}
+    auto peer=Clock::now();
+    propagate(false);
+    auto down=Clock::now();
+    timings_={chrono::duration<double>(up-start).count(),chrono::duration<double>(peer-up).count(),chrono::duration<double>(down-peer).count()};
 }
 }

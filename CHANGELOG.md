@@ -23,3 +23,15 @@
 - Prefix and subprefix matched reference using Python comparator (0.738 s and 1.168 s single engine+CSV runs); many matched all 2,963,832 rows using normalized sorted comparison after Python comparator timed out. No speedup claim.
 - Optional hash-verified topology cleanup script tested in preview and apply modes; prefix benchmark passed after cleanup. Windows verification pending.
 - Emscripten not installed in validation environment; WASM compilation and browser performance unverified. Native library boundary prepares for later bindings.
+
+## Phase 2 Windows verification (user-reported)
+- All tests and benchmarks passed. Prefix 2.119 s, subprefix 2.011 s, many 24.557 s. Single runs including CSV generation.
+
+## Phase 3
+- Replace recursive cycle detection and repeated graph scans with Kahn topological ordering; upward reverse order, peer pass, downward forward order.
+- Keep sorted route vectors and use binary search; compare prospective paths without materializing rejected candidates. Peer updates are immediate because peer routes cannot replace or be re-exported as self/customer routes.
+- Add stage timings and exact normalized external merge comparison; support --repeat and median/min/max. Row order is no longer identical, but multiset equivalence is preserved for all supplied fixtures.
+- GCC 14.2 Release: CTest 3/3 passed; expanded tests include topology versus ASN ordering, equal-path tie break, sorted prefixes, isolated origins and a 10,000-node chain.
+- All reference comparisons passed using the new Python comparator: 78,022 / 155,385 / 2,963,832 rows. Prefix repeated median 0.577 s; subprefix 0.601 s; many 3.890 s (single runs for latter two).
+- Separate same-environment /usr/bin/time comparison (engine + CSV, peak RSS KiB): prefix Phase 2 median 1.34 s / 40,832 KiB vs Phase 3 0.74 s / 30,956 KiB; subprefix 1.28 s / 58,880 KiB vs 0.66 s / 40,044 KiB (three runs each). Many single paired measurements 16.96 s / 560,848 KiB vs 4.91 s / 475,240 KiB. Repeated many baseline interrupted by execution time limit; no definitive median or universal speedup claim. Runtime varies with environment.
+- Windows Phase 3 and WASM verification pending. No multithreading, full ROA validation or dynamic routing added.

@@ -12,3 +12,7 @@
 9. Use dependency-free C++ checks and Python integration tests for now rather than adding GoogleTest before it is needed. Checks remain active in Release builds.
 10. Keep the benchmark runner's canonical topology and provide opt-in, hash-verified cleanup. Never ship course fixtures in update archives.
 11. Defer actual Emscripten compilation until a toolchain is available; native modularization alone is not evidence of WASM compatibility.
+
+12. Use topological scheduling under the static commercial routing model. Providers precede customers in the order; reverse it for upward propagation. Peer routes cannot displace exportable self/customer routes, so immediate peer updates are safe under these policies. Revisit scheduling if dynamic withdrawals or policy changes are introduced.
+13. Prefer sorted route vectors to per-node hash maps to avoid additional route indexing memory; insertion remains linear and lookup logarithmic. Materialize only accepted routes. Simulation is noncopyable/nonmovable because its ordering holds pointers to owned graph nodes.
+14. Exact normalized external merge comparison bounds chunk memory and preserves multiplicity. It consumes temporary disk space; repeat timings measure engine and CSV only.

@@ -21,5 +21,26 @@ int main() try {
     check(g.at(1).routes.empty(),"input graph unmodified");
     bool rejected=false; try {open.run({});} catch(const std::logic_error&) {rejected=true;}
     check(rejected,"single-use contract");
+    // ASN order differs from topology order; two equally ranked customer paths.
+    Graph diamond{{10,{10,{}, {30,20}, {}, {}}},
+                  {20,{20,{10},{5},{},{}}}, {30,{30,{10},{5},{},{}}},
+                  {5,{5,{20,30},{},{},{}}}, {40,{40,{}, {},{},{}}}};
+    Simulation ordered(diamond,{});
+    ordered.run({{5,"203.0.113.0/24",false},{5,"192.0.2.0/24",false},
+                 {40,"192.0.2.0/24",false},{99,"192.0.2.0/24",false}});
+    const auto& root=ordered.graph().at(10).routes;
+    check(root.size()==2 && root[0].prefix=="192.0.2.0/24","sorted prefix lookup");
+    check(root[0].asPath==vector<int>({20,5}),"topological tie-break");
+    check(ordered.graph().at(99).routes.size()==1,"isolated announcement origin");
+    // A long dependency chain exercises nonrecursive ordering without huge paths.
+    Graph chain;
+    for(int i=1;i<=10000;++i) {
+        ASNode n{i,{},{},{},{}};
+        if(i>1) n.providers.push_back(i-1);
+        if(i<10000) n.customers.push_back(i+1);
+        chain.emplace(i,std::move(n));
+    }
+    Simulation deep(std::move(chain),{}); deep.run({});
+    check(deep.graph().size()==10000,"deep DAG ordering");
     std::cout<<"Policy tests passed\n"; return 0;
 } catch(const std::exception& e) {std::cerr<<e.what()<<'\n'; return 1;}
