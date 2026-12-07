@@ -11,3 +11,15 @@
 - Timings include input, simulation and output, exclude comparison; single measurements, not speedup claims.
 - Six topology files have identical SHA-256: 71db4f761991bb63f540bf07a78bce85781a458a57d9823f27730f1f63bf66e2. Physical cleanup deferred to avoid deleting local fixtures.
 - Windows build and WebAssembly not verified. Full parser validation and deeper routing tests deferred.
+
+## Phase 1 Windows verification (user-reported)
+- CTest passed; prefix 78,022 rows / 2.314 s; subprefix 155,385 rows / 2.631 s; many 2,963,832 rows / 35.095 s. All reference comparisons passed.
+
+## Phase 2
+- Extracted reusable routeguard_core library, models, file I/O and single-use Simulation class. Removed global ROV and announcement state. Retained staged propagation and existing CSV format.
+- Added explicit provider/peer export restrictions and path-loop rejection. Duplicate identical origin announcements collapse; conflicting flags for the same origin/prefix are rejected.
+- Added strict integer, relationship, announcement header, IPv4 CIDR syntax and ROV flag parsing, and file error checks. Existing signed integer ASN range and static model retained.
+- Added dependency-free C++ policy tests and Python input-validation suite; CTest 3/3 passed with GCC 14.2 Release.
+- Prefix and subprefix matched reference using Python comparator (0.738 s and 1.168 s single engine+CSV runs); many matched all 2,963,832 rows using normalized sorted comparison after Python comparator timed out. No speedup claim.
+- Optional hash-verified topology cleanup script tested in preview and apply modes; prefix benchmark passed after cleanup. Windows verification pending.
+- Emscripten not installed in validation environment; WASM compilation and browser performance unverified. Native library boundary prepares for later bindings.

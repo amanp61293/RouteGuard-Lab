@@ -7,3 +7,8 @@
 5. Design for nontechnical visitors using original synthetic scenarios, with advanced configuration available separately. All displayed results should come from actual engine runs or explicitly labeled precomputed results.
 6. Distinguish experimental resilience metrics from established industry ratings. Use controlled simulations only; document methodology and limitations.
 7. Keep local Git history and avoid public pushes until final review. Never fabricate commits or claim unverified results.
+
+8. Use a reusable native library with single-use Simulation instances and private state. Keep original staged routing and CSV compatibility; reject path loops and enforce export policies explicitly.
+9. Use dependency-free C++ checks and Python integration tests for now rather than adding GoogleTest before it is needed. Checks remain active in Release builds.
+10. Keep the benchmark runner's canonical topology and provide opt-in, hash-verified cleanup. Never ship course fixtures in update archives.
+11. Defer actual Emscripten compilation until a toolchain is available; native modularization alone is not evidence of WASM compatibility.
