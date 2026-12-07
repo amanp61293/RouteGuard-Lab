@@ -36,3 +36,9 @@ The simulator returns nonzero on missing input, detected provider-customer cycle
 See `ROADMAP.md`, `CHANGELOG.md`, and `docs/decisions.md`.
 
 Phase 3 changes route row order (prefix-sorted within each AS), not the CSV schema; reference checks ignore row ordering and whitespace, retaining duplicates. The single-pass schedule assumes a static provider/customer DAG, standard commercial export policies and a single selected route per exact prefix. Dynamic withdrawals and alternate route tracking remain outside this implementation.
+
+## Phase 4: Offline security demonstration
+
+Build as usual and run `build/bgp_security_demo` (Windows: `build/bgp_security_demo.exe`). No datasets or network access are needed. The six-node synthetic topology uses an RFC 5737 documentation address range. The demo reports modeled destination reachability for five adoption percentages, with a fixed seed of 42. Percentages round down to whole ASes; the same ranking is reused across percentages. The originating AS retains its locally originated route even if it is invalid, so 100% adoption does not imply zero invalid routes in this model.
+
+`routeguard/security.hpp` exposes IPv4 CIDR parsing, local ROA origin validation, longest-prefix lookup, adoption selection and impact measurement. Validation accepts a route if any covering ROA authorizes both origin and length, rejects it if covered but unauthorized, and otherwise returns Not Found. Only Invalid is mapped to the legacy rejection flag. This is offline validation against supplied records, not cryptographic RPKI verification. The legacy benchmark executable and file formats are unchanged. The demo is fixed; a configurable experiment interface and structured persistence remain future work. Impact counts represent selected routes at modeled ASes for one destination, not traffic volumes or verified end-to-end forwarding.

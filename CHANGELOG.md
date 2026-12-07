@@ -35,3 +35,9 @@
 - All reference comparisons passed using the new Python comparator: 78,022 / 155,385 / 2,963,832 rows. Prefix repeated median 0.577 s; subprefix 0.601 s; many 3.890 s (single runs for latter two).
 - Separate same-environment /usr/bin/time comparison (engine + CSV, peak RSS KiB): prefix Phase 2 median 1.34 s / 40,832 KiB vs Phase 3 0.74 s / 30,956 KiB; subprefix 1.28 s / 58,880 KiB vs 0.66 s / 40,044 KiB (three runs each). Many single paired measurements 16.96 s / 560,848 KiB vs 4.91 s / 475,240 KiB. Repeated many baseline interrupted by execution time limit; no definitive median or universal speedup claim. Runtime varies with environment.
 - Windows Phase 3 and WASM verification pending. No multithreading, full ROA validation or dynamic routing added.
+
+## Phase 4 — Security foundation
+- Added IPv4 CIDR normalization, local ROA validation, longest-prefix lookup, deterministic ROV adoption selection and destination-specific impact counts.
+- Added fixed synthetic security demo and two CTest targets; 5/5 CTest suites and all three reference benchmarks passed in Linux.
+- Phase 3 Windows benchmark medians (three successful runs per scenario): prefix 1.020s, subprefix 1.002s, many 4.008s. Phase 1/2 Windows baselines were single runs.
+- Configurable experiments, real RPKI verification and browser execution are not implemented in this update.

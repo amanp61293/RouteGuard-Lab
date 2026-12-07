@@ -16,3 +16,9 @@
 12. Use topological scheduling under the static commercial routing model. Providers precede customers in the order; reverse it for upward propagation. Peer routes cannot displace exportable self/customer routes, so immediate peer updates are safe under these policies. Revisit scheduling if dynamic withdrawals or policy changes are introduced.
 13. Prefer sorted route vectors to per-node hash maps to avoid additional route indexing memory; insertion remains linear and lookup logarithmic. Materialize only accepted routes. Simulation is noncopyable/nonmovable because its ordering holds pointers to owned graph nodes.
 14. Exact normalized external merge comparison bounds chunk memory and preserves multiplicity. It consumes temporary disk space; repeat timings measure engine and CSV only.
+
+## Phase 4 security model
+- Keep legacy routing core and CSV interface unchanged; security functions are a separate module. Local ROA validation returns three states, with only invalid mapped to the legacy Boolean.
+- Use IPv4 only, canonicalize prefixes in the new API, and perform longest-prefix lookup over the selected per-prefix routes. Impact is a destination-specific AS count, not traffic or forwarding-path validation.
+- Use a fixed six-node synthetic demonstration with documentation addresses, and seeded nested adoption sets. Originated routes are not filtered at their own origin. Full experiment configuration is deferred to Phase 6.
+- Linux: all five CTest targets and three legacy regression comparisons passed. Windows pending.
