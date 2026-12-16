@@ -1,0 +1,11 @@
+/build*/
+/results/
+/bench/
+/main
+/main.exe
+/output.csv
+/project.zip
+*.zip
+__pycache__/
+*.pyc
+.vscode/
