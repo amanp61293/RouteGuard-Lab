@@ -41,3 +41,14 @@
 - Added fixed synthetic security demo and two CTest targets; 5/5 CTest suites and all three reference benchmarks passed in Linux.
 - Phase 3 Windows benchmark medians (three successful runs per scenario): prefix 1.020s, subprefix 1.002s, many 4.008s. Phase 1/2 Windows baselines were single runs.
 - Configurable experiments, real RPKI verification and browser execution are not implemented in this update.
+
+## Phase 5
+- Added selective candidate decision tracing, static node/link outage evaluation, connectivity/path-change counts and baseline legitimate-route retention score.
+- Added original redundant-provider demonstration and automated resilience assertions (including origin failure, undefined score, invalid link and ROV rejection).
+- Linux Release: 7/7 CTest tests and all 3 reference benchmarks pass (78,022; 155,385; 2,963,832 rows). Windows Phase 5 pending.
+- User reported Phase 4 local checks successful; Phase 3 Windows nine regression runs passed, medians 1.020/1.002/4.008 seconds. Earlier Phase 1 and 2 timings were single runs, so comparisons are preliminary.
+
+## Interim Portfolio V1
+- Added static dependency-free HTML/CSS/JS preview and native snapshot exporter; no existing engine changes. Nine scenarios and trace generated using Phase 5 C++ code.
+- Verified snapshots and UI logic in a mock DOM. Browser runtime unavailable in validation environment; local browser QA and external deployment pending.
+- No source coursework datasets bundled. Existing Windows performance history shown with timing qualifications.
