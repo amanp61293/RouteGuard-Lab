@@ -2,6 +2,9 @@
 
 A C++ routing simulator originating from a university coursework project, being extended into a network resilience and security analysis platform. Phase 2 introduces a reusable C++ core, explicit export restrictions, path-loop rejection and validated file parsing while retaining the static routing and simplified ROV model. Phase 3 uses topological traversal, sorted route vectors and deferred candidate allocation. The planned browser interface and analysis features are not implemented yet.
 
+## Live Deployment:
+https://amanp61293.github.io/RouteGuard-Lab/
+
 ## Build and test
 Requires a C++23-capable compiler, CMake 3.20+, and Python 3 for tests. From the project root:
 
